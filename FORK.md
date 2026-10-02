@@ -1,0 +1,81 @@
+# About this fork
+
+This is a fork of [redruin1/factorio-draftsman](https://github.com/redruin1/factorio-draftsman)
+for [factorio-forge](https://github.com/Fatoom333/factorio-forge). It carries three additions
+that are not going upstream (see [What is added](#what-is-added)) and no fixes of its own: the
+ones it used to carry are all in upstream.
+
+Nothing is changed beyond the additions, the weekly sync workflow, a version marker, this file
+and the note at the top of the README.
+
+## Branch
+
+`main-forge` — upstream `main` at 4.0.1 (`cb56bf6`) plus the fork's commits. Version reports as
+`4.0.1+forge.1`.
+
+The previous branch, `3.3.1-forge`, was cut from the 3.3.1 tag and carried eight fixes. All of
+them are now in upstream `main` in upstream's own form (below), so none is repeated here. That
+branch is kept unchanged as a fallback.
+
+To bring the branch up to date: rebase it onto the new upstream `main`, drop any commit whose
+change upstream now has, and re-extract the three added pickles if upstream's default data moved
+to another game version.
+
+## Fixed upstream, no longer patched here
+
+- `require` returning the cached module ([#228](https://github.com/redruin1/factorio-draftsman/issues/228)) —
+  patch in `main`, issue still open;
+- `space-platform-starter-pack` read without checking it exists (#229);
+- `feature_flags` always `nil` (#230);
+- a bounding box written both positionally and by name (#231) — `utils.read_bounding_box`;
+- an entity minable into an item that was not extracted (#232) — upstream extracts
+  `item-with-tags`/`-label`/`-inventory` and, deliberately, adds no fallback in `get_order`:
+  `draftsman update` should fail on invalid data as the game does;
+- an inserter's stated pickup and drop positions (#233) — upstream returns `None` when a
+  position is unknown, rather than `(0, 0)`;
+- a debug print in the constant combinator (#223);
+- `encode_mod_settings` writing an unreadable `mod-settings.dat` (#235,
+  [PR #236](https://github.com/redruin1/factorio-draftsman/pull/236), merged);
+- the missing global `unpack` in the data stage (#237);
+- `parse_energy` raising on fractional amounts (#238) — upstream returns an unrounded `float`.
+
+## What is added
+
+These are not bugs and are not going upstream: they are parts of the game's data draftsman
+leaves out on purpose, because they are not blueprintable, and forge needs them anyway.
+
+### Resource entities (`data.raw["resource"]`)
+
+Ore patches, crude oil and the like. Their `category` and `minable` are the only place the game
+says an item is mined rather than crafted, which `resource_category` a drill needs, and what
+input fluid a patch requires. `extract_resources` writes `resources.pkl`, loaded by
+`draftsman.data.resources`.
+
+### Asteroid chunks (`data.raw["asteroid-chunk"]`)
+
+What a Space Age asteroid collector gathers; a chunk's `minable` names the item it yields.
+Without it the chunk items appear only as results of reprocessing recipes, which turn chunks into
+chunks. `extract_asteroid_chunks` writes `asteroid_chunks.pkl`, loaded by
+`draftsman.data.asteroid_chunks`; empty without Space Age.
+
+### Surfaces and surface properties (`data.raw["surface"]`, `data.raw["surface-property"]`)
+
+A planet is one kind of surface; the space platform is a `surface` with its own
+`surface_properties`. The `surface-property` prototypes carry each property's `default_value`.
+Both are needed to check `surface_conditions`. `extract_surfaces` writes
+`[surfaces, properties]` to `surfaces.pkl`, loaded by `draftsman.data.surfaces` as `raw` and
+`properties`.
+
+### The committed default data carries the additions
+
+`resources.pkl`, `asteroid_chunks.pkl` and `surfaces.pkl` are extracted from vanilla Factorio
+2.1.17 (the `factorio-data` submodule, `draftsman update --no-mods`), the same data upstream's
+own pickles come from. Upstream's pickles are left exactly as upstream generated them:
+re-extracting reproduces them apart from recipe-order noise (see #214), so regenerating them
+would only add a noisy diff.
+
+## Verified
+
+The three added pickles hold the same data when re-extracted from the vanilla Factorio 2.1.20
+data of upstream 4.0.1 as the committed ones (from 2.1.17): 12 resources, 15 asteroid chunks,
+the space platform surface and 6 surface properties.
