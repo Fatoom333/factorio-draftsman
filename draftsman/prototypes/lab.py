@@ -3,6 +3,7 @@
 from draftsman.classes.entity import Entity
 from draftsman.classes.mixins import (
     ModulesMixin,
+    CircuitSplitIOMixin,
     CircuitConnectableMixin,
     EnergySourceMixin,
 )
@@ -21,6 +22,7 @@ from typing import Iterable, Optional
 @attrs.define
 class Lab(
     ModulesMixin,
+    CircuitSplitIOMixin,
     CircuitConnectableMixin,
     EnergySourceMixin,
     Entity,
@@ -143,6 +145,18 @@ class Lab(
     .. versionadded:: 4.0.0 (Factorio 2.1)
     """
 
+    read_fuel: bool = attrs.field(default=False, validator=instance_of(bool))
+    """
+    .. serialized::
+
+        This attribute is imported/exported from blueprint strings.
+
+    Whether or not to output the fuel of a burner lab to the output circuit
+    wires.
+
+    .. versionadded:: 4.0.0 (Factorio 2.1)
+    """
+
     read_research_cost: bool = attrs.field(default=False, validator=instance_of(bool))
     """
     .. serialized::
@@ -217,6 +231,7 @@ draftsman_converters.get_version((2, 1)).add_hook_fns(
         ("control_behavior", "set_research"): fields.set_research.name,
         ("control_behavior", "conditions"): fields.research_conditions.name,
         ("control_behavior", "read_contents"): fields.read_contents.name,
+        ("control_behavior", "read_fuel"): fields.read_fuel.name,
         ("control_behavior", "read_research_cost"): fields.read_research_cost.name,
         (
             "control_behavior",

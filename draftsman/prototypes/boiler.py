@@ -6,6 +6,7 @@ from draftsman.classes.mixins import (
     LogisticConditionMixin,
     CircuitConditionMixin,
     CircuitEnableMixin,
+    CircuitSplitIOMixin,
     CircuitConnectableMixin,
     DirectionalMixin,
 )
@@ -24,6 +25,7 @@ class Boiler(
     LogisticConditionMixin,
     CircuitConditionMixin,
     CircuitEnableMixin,
+    CircuitSplitIOMixin,
     CircuitConnectableMixin,
     DirectionalMixin,
     Entity,

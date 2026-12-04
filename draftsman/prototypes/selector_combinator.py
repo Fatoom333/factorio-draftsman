@@ -289,7 +289,7 @@ class SelectorCombinator(
     # =========================================================================
 
     game_tick_signal: Optional[SignalID] = attrs.field(
-        factory=lambda: SignalID(name="signal-T", type="virtual"),
+        default=None,
         converter=SignalID.converter,
         validator=instance_of(Optional[SignalID]),
     )
@@ -304,7 +304,7 @@ class SelectorCombinator(
     """
 
     day_tick_signal: Optional[SignalID] = attrs.field(
-        factory=lambda: SignalID(name="signal-D", type="virtual"),
+        default=None,
         converter=SignalID.converter,
         validator=instance_of(Optional[SignalID]),
     )
@@ -319,7 +319,7 @@ class SelectorCombinator(
     """
 
     day_length_signal: Optional[SignalID] = attrs.field(
-        factory=lambda: SignalID(name="signal-L", type="virtual"),
+        default=None,
         converter=SignalID.converter,
         validator=instance_of(Optional[SignalID]),
     )

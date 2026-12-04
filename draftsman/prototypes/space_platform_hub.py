@@ -116,7 +116,7 @@ class SpacePlatformHub(
     # =========================================================================
 
     request_missing_construction_materials: bool = attrs.field(
-        default=True, validator=instance_of(bool)
+        default=False, validator=instance_of(bool)
     )
     """
     Whether or not to automatically request construction materials from 

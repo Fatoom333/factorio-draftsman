@@ -106,6 +106,18 @@ tried, recipe names, ingredients and results match `factorio --dump-data` (2.1.2
 other than the prototype tables is still not walked in the game's order: lists a mod builds
 that way, such as the effects of a technology, can come out in a different sequence.
 
+## Circuit settings of Factorio 2.1
+
+Read from blueprints made by Factorio 2.1.25 itself:
+
+- `input_networks` / `output_networks` on boilers and labs, `input_networks` on land mines
+  (they have no output). Radars do not let the wires be chosen.
+- `set_requests` / `read_contents` on the cargo landing pad, `read_fuel` on labs.
+- The signals of a selector combinator's time mode default to none: the game outputs nothing
+  for a signal the blueprint leaves out.
+- `SpacePlatformHub.request_missing_construction_materials` defaults to `False`, which is what
+  the game takes a blueprint without it to mean.
+
 ## Verified
 
 The three added pickles hold the same data when re-extracted from the vanilla Factorio 2.1.20

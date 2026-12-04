@@ -25,7 +25,7 @@ def valid_space_platform_hub():
         speed_signal="signal-A",
         read_damage_taken=True,
         damage_taken_signal="signal-B",
-        request_missing_construction_materials=False,
+        request_missing_construction_materials=True,
     )
 
 
@@ -44,7 +44,7 @@ class TestSpacePlatformHub:
             speed_signal="signal-A",
             read_damage_taken=True,
             damage_taken_signal="signal-B",
-            request_missing_construction_materials=False,
+            request_missing_construction_materials=True,
         )
         assert hub.to_dict() == {
             "name": "space-platform-hub",
@@ -59,7 +59,7 @@ class TestSpacePlatformHub:
                 "read_damage_taken": True,
                 "damage_taken_signal": {"name": "signal-B", "type": "virtual"},
             },
-            "request_missing_construction_materials": False,
+            "request_missing_construction_materials": True,
         }
 
         with pytest.warns(UnknownEntityWarning):
