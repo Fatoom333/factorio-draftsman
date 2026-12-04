@@ -10,6 +10,9 @@ and the note at the top of the README.
 
 ## Branch
 
+`main` — a copy of upstream `main`, updated weekly by the sync workflow. The workflow only
+fast-forwards it, so nothing of the fork's own is committed there.
+
 `main-forge` — upstream `main` at 4.0.1 (`cb56bf6`) plus the fork's commits. Version reports as
 `4.0.1+forge.1`.
 
@@ -17,9 +20,10 @@ The previous branch, `3.3.1-forge`, was cut from the 3.3.1 tag and carried eight
 them are now in upstream `main` in upstream's own form (below), so none is repeated here. That
 branch is kept unchanged as a fallback.
 
-To bring the branch up to date: rebase it onto the new upstream `main`, drop any commit whose
-change upstream now has, and re-extract the three added pickles if upstream's default data moved
-to another game version.
+To bring `main-forge` up to date: merge `main` into it, drop any change upstream now has, and
+re-extract the three added pickles if upstream's default data moved to another game version. A
+new upstream release conflicts with the version marker in `draftsman/_version.py` and
+`test/test_version.py`; take upstream's number and keep the `+forge.N` suffix.
 
 ## Fixed upstream, no longer patched here
 
