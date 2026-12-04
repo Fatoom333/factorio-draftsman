@@ -2,11 +2,11 @@
 
 This is a fork of [redruin1/factorio-draftsman](https://github.com/redruin1/factorio-draftsman)
 for [factorio-forge](https://github.com/Fatoom333/factorio-forge). It carries three additions
-that are not going upstream (see [What is added](#what-is-added)) and no fixes of its own: the
-ones it used to carry are all in upstream.
+that are not going upstream (see [What is added](#what-is-added)) and one fix upstream does not
+have yet (see [Fixed here](#fixed-here)).
 
-Nothing is changed beyond the additions, the weekly sync workflow, a version marker, this file
-and the note at the top of the README.
+Nothing is changed beyond the additions, the fix, the weekly sync workflow, a version marker,
+this file and the note at the top of the README.
 
 ## Branch
 
@@ -24,6 +24,17 @@ To bring `main-forge` up to date: merge `main` into it, drop any change upstream
 re-extract the three added pickles if upstream's default data moved to another game version. A
 new upstream release conflicts with the version marker in `draftsman/_version.py` and
 `test/test_version.py`; take upstream's number and keep the `+forge.N` suffix.
+
+## Fixed here
+
+How the data stage loads Lua files, checked against Factorio 2.1.25 with large mod sets
+(`test/test_require.py`):
+
+- a relative `require` that names no file beside the caller is looked up from the mod's root,
+  and the loaded-module cache is keyed by that real path;
+- the cache lives for a whole stage, across mods and across `data`, `data-updates` and
+  `data-final-fixes`;
+- globals made by the settings stage are gone before the data stage starts.
 
 ## Fixed upstream, no longer patched here
 

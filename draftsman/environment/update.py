@@ -363,6 +363,21 @@ def py_search_archive(
     )
 
 
+def py_mod_has_file(mod: Mod, path: str) -> bool:
+    """
+    Called from Lua: whether ``__mod-name__/path/to/file.lua`` is a file of
+    ``mod``, which is either a folder or a ``zipfile`` archive.
+    """
+    relative = path.split("/", 1)[1]
+    if not mod.is_archive:
+        return os.path.isfile(os.path.join(mod.location, relative))
+    try:
+        mod.archive.getinfo(mod.archive_folder + "/" + relative)
+    except KeyError:
+        return False
+    return True
+
+
 def run_mod_phase(lua: lupa.LuaRuntime, mod: Mod, stage: str) -> None:
     """
     Runs one of the mod entry-points for either the settings or the data stage.
@@ -394,6 +409,7 @@ def run_settings_stage(
     are applied ontop of the default ones.
     """
     stages = ("settings.lua", "settings-updates.lua", "settings-final-fixes.lua")
+    lua.globals().lua_snapshot_globals()
     for stage in stages:
         if verbose:
             print(stage.upper() + ":")
@@ -409,8 +425,10 @@ def run_settings_stage(
 
                 run_mod_phase(lua, mod, stage)  # TODO: wrap in try-catch
 
-                # Reset the included modules
-                lua.globals().lua_unload_cache()
+    lua.globals().lua_restore_globals()
+    # Required files stay cached for as long as their Lua state lives: through
+    # all the files of one stage, and not into the next one.
+    lua.globals().lua_unload_cache()
 
     # Factorio then converts the settings which were stored in data.raw
     # to the global 'settings' table: We emulate that here in 'settings.lua':
@@ -461,9 +479,6 @@ def run_data_stage(
                     print("\tmod:", mod.name)
 
                 run_mod_phase(lua, mod, stage)  # TODO: wrap in try-catch
-
-                # Reset the included modules
-                lua.globals().lua_unload_cache()
 
                 # Reset the MODS tree to an empty state
                 lua.globals().lua_stage_reset()
@@ -699,6 +714,7 @@ def run_data_lifecycle(
 
     # Register a function that searches inside of zipfiles for internal files...
     lua.globals().py_search_archive = py_search_archive
+    lua.globals().py_mod_has_file = py_mod_has_file
     # As well as a generic one that grabs a fixed number of lines from either
     # folders or archives for generating readable stack traces
     lua.globals().py_get_source_lines = py_get_source_lines(mods)

@@ -233,6 +233,18 @@ function require(module_name)
             -- New current file is the constructed absolute path from parent and 
             -- module name
             current_file = parent .. "/" .. norm_module_name .. ".lua"
+
+            -- A name that is not beside the requiring file is the one at the
+            -- mod's root. The cache has to be keyed by where the file really
+            -- is, or each folder it is required from gets a copy of its own.
+            local root, mod_name = parent:match("^(__([%w%-_]+)__)")
+            local mod = mod_name and MOD_LIST[mod_name]
+            if mod and not py_mod_has_file(mod, current_file) then
+                local from_root = root .. "/" .. norm_module_name .. ".lua"
+                if py_mod_has_file(mod, from_root) then
+                    current_file = from_root
+                end
+            end
         else
             current_file = norm_module_name .. ".lua"
         end
@@ -279,17 +291,11 @@ end
 -- Treat the current mod as an archive and look for files inside of it, 
 -- returning the file contents if found.
 local archive_searcher = function(module_name)
-    local norm_module_name, absolute = normalize_module_name(module_name)
+    local norm_module_name = normalize_module_name(module_name)
 
     local contents, err = py_search_archive(MOD_STACK[#MOD_STACK], norm_module_name, package.path)
     if contents then
-        local source_name
-        if not absolute then
-            source_name = (get_parent(REQUIRE_STACK[#REQUIRE_STACK - 1]) or "") .. "/" .. norm_module_name
-        else
-            source_name = norm_module_name
-        end
-        return assert(load(contents, source_name .. ".lua"))
+        return assert(load(contents, REQUIRE_STACK[#REQUIRE_STACK]))
     else
         return err
     end
@@ -299,7 +305,7 @@ end
 -- except that it normalizes the path and resolves the `__mod-name__` syntax to
 -- the corresponding mod location.
 local folder_searcher = function(module_name)
-    local norm_module_name, absolute = normalize_module_name(module_name)
+    local norm_module_name = normalize_module_name(module_name)
 
     local errmsg = ""
     for path in string.gmatch(package.path, "([^;]+)") do
@@ -321,16 +327,8 @@ local folder_searcher = function(module_name)
         local file = py_get_file(filename)
         if file then
             -- print("Found folder file ", filename);
-            -- Try to resolve as much of the path as possible
-            local source_name
-            if not absolute then
-                source_name = (get_parent(REQUIRE_STACK[#REQUIRE_STACK - 1]) or "") .. "/" .. norm_module_name
-            else
-                source_name = norm_module_name
-            end
-
             -- Compile and return the module
-            result = assert(load(file.read(), source_name .. ".lua"))
+            result = assert(load(file.read(), REQUIRE_STACK[#REQUIRE_STACK]))
 
             file.close() -- make sure we close the file handle
             return result
@@ -372,6 +370,24 @@ package.searchers = {
 -- =================
 -- Interface Helpers
 -- =================
+
+-- Factorio runs the settings stage and the data stage in separate Lua states, so
+-- what mods leave in globals during the first must not be seen by the second.
+local globals_before_settings = {}
+
+function lua_snapshot_globals()
+    for name in pairs(_G) do
+        globals_before_settings[name] = true
+    end
+end
+
+function lua_restore_globals()
+    for name in pairs(_G) do
+        if not globals_before_settings[name] then
+            _G[name] = nil
+        end
+    end
+end
 
 -- Alter the package.path to include new directories to search through (before
 -- others).
