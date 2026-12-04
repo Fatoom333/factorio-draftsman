@@ -95,6 +95,17 @@ own pickles come from. Upstream's pickles are left exactly as upstream generated
 re-extracting reproduces them apart from recipe-order noise (see #214), so regenerating them
 would only add a noisy diff.
 
+## Iteration order in the data stage
+
+The game's `pairs` walks a table in the order its keys were added, and mods build prototypes
+on that: where several recipes make an item, the one seen decides what it recycles into. Stock
+Lua's order differs from run to run, so the same mod set produced different recipes each time.
+`compatibility/interface.lua` gives `data.raw` and its per-type tables the order of insertion
+and every other table a sorted one; `convert_table_to_dict` sorts too. With the mod sets
+tried, recipe names, ingredients and results match `factorio --dump-data` (2.1.25). A table
+other than the prototype tables is still not walked in the game's order: lists a mod builds
+that way, such as the effects of a technology, can come out in a different sequence.
+
 ## Verified
 
 The three added pickles hold the same data when re-extracted from the vanilla Factorio 2.1.20

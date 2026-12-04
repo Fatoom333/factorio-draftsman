@@ -808,6 +808,7 @@ def run_data_lifecycle(
         os.path.join(game_path, "core", "lualib", "dataloader.lua"),
         custom_name="__core__/lualib/dataloader.lua",
     )
+    lua.globals().lua_order_prototypes()
 
     # Construct and send the `mods` table to the Lua instance in `interface.lua`
     lua.globals().mods = lua.table_from({name: mod.version for name, mod in mods.items()})
@@ -833,7 +834,15 @@ def convert_table_to_dict(table) -> Union[dict, list]:
     Converts a Lua table to a Python dict. Correctly handles nesting, and
     interprets Lua arrays as lists.
     """
-    out = dict(table)
+    # Lua gives no stable order of its own; numbers first, then names.
+    out = dict(
+        sorted(
+            table.items(),
+            key=lambda kv: (
+                (0, kv[0]) if isinstance(kv[0], (int, float)) else (1, str(kv[0]))
+            ),
+        )
+    )
     is_list = True
     for key in out:
         if not isinstance(key, int):

@@ -440,6 +440,96 @@ function lua_stage_reset()
     REQUIRE_STACK = {}
 end
 
+-- ===============
+-- Iteration order
+-- ===============
+
+-- The game's `pairs` goes through a table in the order its keys were added, and
+-- mods build prototypes on that. Stock Lua's order changes from run to run.
+-- Prototype tables get the game's order here; every other table gets a fixed,
+-- sorted one.
+local real_getmetatable = debug.getmetatable
+local lua_pairs, lua_next, sort = pairs, next, table.sort
+local KEY_ORDER = setmetatable({}, {__mode = "k"})
+
+local function remember_key(t, k, v)
+    -- A copy of a prototype table shares its metatable but has no list
+    local added = KEY_ORDER[t]
+    if added and v ~= nil then
+        added[#added + 1] = k
+    end
+    rawset(t, k, v)
+end
+
+local prototypes_of_a_type = {__newindex = remember_key}
+local prototype_types = {__newindex = function(t, k, v)
+    if type(v) == "table" and real_getmetatable(v) == nil then
+        KEY_ORDER[v] = {}
+        setmetatable(v, prototypes_of_a_type)
+    end
+    remember_key(t, k, v)
+end}
+
+-- Called once `data.raw` exists and is still empty.
+function lua_order_prototypes()
+    KEY_ORDER[data.raw] = {}
+    setmetatable(data.raw, prototype_types)
+end
+
+local function key_before(a, b)
+    local type_a, type_b = type(a), type(b)
+    if type_a ~= type_b then
+        return type_a == "number" or (type_b ~= "number" and type_a < type_b)
+    end
+    if type_a == "number" or type_a == "string" then
+        return a < b
+    end
+    return false
+end
+
+function pairs(t)
+    local mt = real_getmetatable(t)
+    if mt and rawget(mt, "__pairs") then
+        return lua_pairs(t)
+    end
+
+    local keys, listed, others = {}, {}, {}
+    local added = KEY_ORDER[t] or {}
+    -- A key taken out and added again goes to the end, so its last entry counts.
+    for i = #added, 1, -1 do
+        local k = added[i]
+        if not listed[k] and rawget(t, k) ~= nil then
+            listed[k] = true
+            keys[#keys + 1] = k
+        end
+    end
+    for i = 1, math.floor(#keys / 2) do
+        keys[i], keys[#keys - i + 1] = keys[#keys - i + 1], keys[i]
+    end
+    local k = lua_next(t)
+    while k ~= nil do
+        if not listed[k] then
+            others[#others + 1] = k
+        end
+        k = lua_next(t, k)
+    end
+    sort(others, key_before)
+    for _, other in ipairs(others) do
+        keys[#keys + 1] = other
+    end
+
+    local i = 0
+    return function()
+        while i < #keys do
+            i = i + 1
+            local value = rawget(t, keys[i])
+            if value ~= nil then
+                return keys[i], value
+            end
+        end
+    end, t, nil
+end
+
 -- =======
 -- Sandbox
 -- =======
