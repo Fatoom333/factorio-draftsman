@@ -228,11 +228,37 @@ def specify_factorio_version(
             )
 
 
+# Python attributes Lua may read: a mod's `name` and `location`, and `read` and
+# `close` of a file handle from `py_get_file`. Anything else (`__class__`,
+# `__globals__`, ...) would lead from mod code to all of Python.
+LUA_READABLE_ATTRIBUTES = frozenset({"name", "location", "read", "close"})
+
+
+def lua_attribute_filter(obj, attr_name, is_setting):
+    if is_setting or attr_name not in LUA_READABLE_ATTRIBUTES:
+        raise AttributeError("access to '{}' is not allowed".format(attr_name))
+    return attr_name
+
+
+def is_inside(path: str, roots: list[str]) -> bool:
+    """
+    Whether ``path``, with ``..`` resolved, lies under one of ``roots``.
+    """
+    path = os.path.normcase(os.path.abspath(path))
+    for root in roots:
+        try:
+            if os.path.commonpath([path, root]) == root:
+                return True
+        except ValueError:  # on another drive
+            pass
+    return False
+
+
 def run_lua_file(lua: lupa.LuaRuntime, file: str, custom_name: str | None = None):
     lua.execute(file_to_string(file), name=file if custom_name is None else custom_name)
 
 
-def py_get_source_lines(mods_list: dict[str, Mod]):
+def py_get_source_lines(mods_list: dict[str, Mod], roots: list[str]):
     # We need access to the mods list, but we don't have that information on the
     # Lua side. We pass a reference to it during the `run_data_lifecycle` part
     # instead and generate the function like a decorator.
@@ -289,6 +315,8 @@ def py_get_source_lines(mods_list: dict[str, Mod]):
                 err = "no file found in archive"
 
             # source, err = python_require(mod, None, module_name, package_path)
+        elif not is_inside(module_name, roots):
+            source, err = None, "outside of the game and mods folders"
         else:
             try:
                 source = file_to_string(module_name)
@@ -369,6 +397,8 @@ def py_mod_has_file(mod: Mod, path: str) -> bool:
     ``mod``, which is either a folder or a ``zipfile`` archive.
     """
     relative = path.split("/", 1)[1]
+    if ".." in relative.split("/") or lupa.lua_type(mod) is not None:
+        return False  # the game has no `..` in require; mods come from Python
     if not mod.is_archive:
         return os.path.isfile(os.path.join(mod.location, relative))
     try:
@@ -640,7 +670,12 @@ def run_data_lifecycle(
         print([mod.name for mod in load_order], end="\n\n")
 
     # Create lua runtime
-    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    lua = lupa.LuaRuntime(
+        unpack_returned_tuples=True,
+        register_eval=False,
+        register_builtins=False,
+        attribute_filter=lua_attribute_filter,
+    )
 
     # We need to setup this runtime so that it contains all of the necessary
     # globals Factorio expects before running the data lifecycle:
@@ -704,7 +739,14 @@ def run_data_lifecycle(
     # So instead, we open a correctly encoded file on the Python side of things
     # and then pass a file handle to Lua instead (which Lua reads from and
     # unloads)
+    roots = [
+        os.path.normcase(os.path.abspath(path))
+        for path in (game_path, mods_path, os.path.join(draftsman_path, "compatibility"))
+    ]
+
     def py_get_file(filepath):
+        if not is_inside(filepath, roots):
+            return None, "'{}' is outside of the game and mods folders".format(filepath)
         try:
             return open(filepath, mode="r", encoding="utf-8-sig")
         except Exception as e:  # Exceptions in Lua are evil, so we don't do that
@@ -717,7 +759,7 @@ def run_data_lifecycle(
     lua.globals().py_mod_has_file = py_mod_has_file
     # As well as a generic one that grabs a fixed number of lines from either
     # folders or archives for generating readable stack traces
-    lua.globals().py_get_source_lines = py_get_source_lines(mods)
+    lua.globals().py_get_source_lines = py_get_source_lines(mods, roots)
 
     # TODO: set base path
 
@@ -768,21 +810,7 @@ def run_data_lifecycle(
     )
 
     # Construct and send the `mods` table to the Lua instance in `interface.lua`
-    python_mods = {}
-    for mod in mods:
-        python_mods[mod] = mods[mod].version
-    lua.globals().python_mods = python_mods
-    # This is still a Python data structure though, so we run the following bit
-    # of code to convert the `python_mods` Python dict to the `mods` Lua table
-    # Factorio wants
-    lua.execute(
-        """
-    mods = {}
-    for k in python.iter(python_mods) do
-        mods[k] = python_mods[k]
-    end
-    """
-    )
+    lua.globals().mods = lua.table_from({name: mod.version for name, mod in mods.items()})
 
     # Load the settings stage
     run_settings_stage(

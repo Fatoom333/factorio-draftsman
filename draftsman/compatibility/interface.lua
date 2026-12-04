@@ -439,3 +439,25 @@ function lua_stage_reset()
     MOD_STACK = {}
     REQUIRE_STACK = {}
 end
+
+-- =======
+-- Sandbox
+-- =======
+
+-- Mod code gets only what the game's data stage gives it: no io, os,
+-- loadfile, dofile, coroutine or native libraries, text-only load, and just
+-- getinfo and traceback from debug. Lupa's bridge to Python goes too.
+io, os, loadfile, dofile, coroutine, python = nil, nil, nil, nil, nil, nil
+package.loadlib = nil
+for _, name in ipairs({"io", "os", "coroutine", "python"}) do
+    package.loaded[name] = nil
+end
+debug = {getinfo = debug.getinfo, traceback = debug.traceback}
+package.loaded.debug = debug
+
+-- An explicit nil `env` would replace the chunk's _ENV, so pass it on only
+-- when given.
+local lua_load = load
+function load(chunk, chunkname, mode, ...)
+    return lua_load(chunk, chunkname, "t", ...)
+end

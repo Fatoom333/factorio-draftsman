@@ -2,10 +2,10 @@
 
 This is a fork of [redruin1/factorio-draftsman](https://github.com/redruin1/factorio-draftsman)
 for [factorio-forge](https://github.com/Fatoom333/factorio-forge). It carries three additions
-that are not going upstream (see [What is added](#what-is-added)) and one fix upstream does not
-have yet (see [Fixed here](#fixed-here)).
+that are not going upstream (see [What is added](#what-is-added)) and two fixes that upstream
+does not have yet (see [Fixed here](#fixed-here)).
 
-Nothing is changed beyond the additions, the fix, the weekly sync workflow, a version marker,
+Nothing is changed beyond the additions, the fixes, the weekly sync workflow, a version marker,
 this file and the note at the top of the README.
 
 ## Branch
@@ -35,6 +35,12 @@ How the data stage loads Lua files, checked against Factorio 2.1.25 with large m
 - the cache lives for a whole stage, across mods and across `data`, `data-updates` and
   `data-final-fixes`;
 - globals made by the settings stage are gone before the data stage starts.
+
+Mod code runs with what the game's data stage gives it (`test/test_sandbox.py`): no `io`, `os`,
+`loadfile`, `dofile`, `coroutine`, `package.loadlib` or lupa's `python` module, text-only `load`,
+and only `getinfo` and `traceback` in `debug`. Of Python objects Lua sees only a mod's `name` and
+`location` and a file's `read` and `close`, and files are read only from the game, mods and
+`compatibility` folders.
 
 ## Fixed upstream, no longer patched here
 
