@@ -222,6 +222,14 @@ registry = Registry(retrieve=retrieve_from_path)
 versions_to_test = ((1, 0, 0), (2, 0, 0), (2, 1, 0))
 
 
+# Keys the game writes (read from its own blueprints, 2.1.25) that the schemas
+# submodule does not list yet
+MISSING_FROM_SCHEMA = {
+    ("cargo-landing-pad", (2, 1, 0)): ("read_contents", "set_requests"),
+    ("lab", (2, 1, 0)): ("read_fuel",),
+}
+
+
 def strictify_schema(schema):
     strict_schema = copy.deepcopy(schema)
 
@@ -284,6 +292,10 @@ class TestAllEntities:
         # We however want to make sure that our exported format matches exactly,
         # so we specify `"additionalProperties": false` in every schema and sub
         # schema
+        for key in MISSING_FROM_SCHEMA.get((entity.type, version), ()):
+            behavior = entity_schema["properties"]["control_behavior"]
+            behavior["properties"][key] = {"type": "boolean"}
+
         strict_schema = strictify_schema(entity_schema)
 
         Draft202012Validator.check_schema(strict_schema)
